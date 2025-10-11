@@ -5,7 +5,11 @@ import com.project_giia.remisiones_service.entity.Remision;
 import com.project_giia.remisiones_service.events.RemisionEventPublisher;
 import com.project_giia.remisiones_service.repository.RemisionRepository;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.data.redis.core.ReactiveRedisTemplate;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -16,6 +20,7 @@ import com.google.zxing.client.j2se.MatrixToImageWriter;
 import com.google.zxing.common.BitMatrix;
 import com.google.zxing.qrcode.QRCodeWriter;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.FileSystems;
@@ -87,7 +92,6 @@ public class RemisionService {
                     r.setNumeroRemision(datos.getNumeroRemision());
                     r.setProveedorId(datos.getProveedorId());
                     r.setEstadoId(datos.getEstadoId());
-                    r.setUsuarioId(datos.getUsuarioId());
                     return remisionRepository.save(r).flatMap(saved ->
                                     eventPublisher.publishRemisionEvent(channel, "REMISION_UPDATED")
                                             .thenReturn(saved))
@@ -126,6 +130,7 @@ public class RemisionService {
     /**
      * Listar remisiones por proveedor
      */
+    //consulte en cache completo luego filtar por proveedorId
     public Flux<Remision> listarPorProveedor(Long proveedorId) {
         return remisionRepository.findByProveedorId(proveedorId);
     }
@@ -134,31 +139,38 @@ public class RemisionService {
      * Generar código QR para la remisión
      * (simulado como UUID en este ejemplo)
      */
-    public Mono<String> generarQr(Long id) {
+
+    public Mono<ResponseEntity<ByteArrayResource>> generarQr(Long id) {
         return remisionRepository.findById(id)
-            .flatMap(r -> {
-                String qrContent = id.toString();
-                String fileName = "qr-" + id + ".jpg";
-                String filePath = "qrcodes/" + fileName;
+                .flatMap(r -> {
+                    String qrContent = id.toString();
+                    try {
+                        QRCodeWriter qrCodeWriter = new QRCodeWriter();
+                        BitMatrix bitMatrix = qrCodeWriter.encode(qrContent, BarcodeFormat.QR_CODE, 300, 300);
 
-                try {
-                    QRCodeWriter qrCodeWriter = new QRCodeWriter();
-                    BitMatrix bitMatrix = qrCodeWriter.encode(qrContent, BarcodeFormat.QR_CODE, 300, 300);
+                        ByteArrayOutputStream pngOutputStream = new ByteArrayOutputStream();
+                        MatrixToImageWriter.writeToStream(bitMatrix, "JPEG", pngOutputStream);
+                        byte[] qrBytes = pngOutputStream.toByteArray();
 
-                    Path path = FileSystems.getDefault().getPath(filePath);
-                    File directory = new File("qrcodes");
-                    if (!directory.exists()) {
-                        directory.mkdirs();
+                        ByteArrayResource resource = new ByteArrayResource(qrBytes);
+
+                        return Mono.just(
+                                ResponseEntity.ok()
+                                        .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=qr-" + id + ".jpg")
+                                        .contentType(MediaType.IMAGE_JPEG)
+                                        .contentLength(qrBytes.length)
+                                        .body(resource)
+                        );
+                    } catch (WriterException | IOException e) {
+                        return Mono.error(new RuntimeException("Error generando QR: " + e.getMessage()));
                     }
-
-                    MatrixToImageWriter.writeToPath(bitMatrix, "JPEG", path);
-                    return Mono.just(filePath);
-                } catch (WriterException | IOException e) {
-                    return Mono.error(new RuntimeException("Error generando QR: " + e.getMessage()));
-                }
-            })
-            .doOnError(e -> System.err.println("Error generando QR: " + e.getMessage()));
+                })
+                .doOnError(e -> System.err.println("Error generando QR: " + e.getMessage()));
     }
+
+
+
+
 
 
 }

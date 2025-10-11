@@ -27,45 +27,6 @@ public class Remision {
     @Column("estado_id")
     private Long estadoId;
 
-    @Column("usuario_id")
-    private Long usuarioId;
-    
-    
-    // Getter
-    public Long getId() {
-		return id;
-	}
-    
-	public String getNumeroRemision() {
-		return numeroRemision;
-	}
 
-	public Long getProveedorId() {
-		return proveedorId;
-	}
-	
-	public Long getEstadoId() {
-		return estadoId;
-	}
-	
-	public Long getUsuarioId() {
-		return usuarioId;
-	}
-	
-	// Setter
-	public void setNumeroRemision(String numeroRemision) {
-	    this.numeroRemision = numeroRemision;
-	}
 
-	public void setProveedorId(Long proveedorId) {
-	    this.proveedorId = proveedorId;
-	}
-	
-	public void setEstadoId(Long estadoId) {
-	    this.estadoId = estadoId;
-	}
-
-	public void setUsuarioId(Long usuarioId) {
-	    this.usuarioId = usuarioId;
-	}
 }

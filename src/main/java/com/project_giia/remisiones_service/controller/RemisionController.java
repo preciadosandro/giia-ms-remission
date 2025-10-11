@@ -2,6 +2,8 @@ package com.project_giia.remisiones_service.controller;
 
 import com.project_giia.remisiones_service.entity.Remision;
 import com.project_giia.remisiones_service.service.RemisionService;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -60,8 +62,8 @@ public class RemisionController {
     /**
      * POST /api/remisiones/{id}/qr
      */
-    @PostMapping("/{id}/qr")
-    public Mono<String> generarQr(@PathVariable Long id) {
+    @GetMapping("/qr/{id}")
+    public Mono<ResponseEntity<ByteArrayResource>> descargarQr(@PathVariable Long id) {
         return remisionService.generarQr(id);
     }
 }

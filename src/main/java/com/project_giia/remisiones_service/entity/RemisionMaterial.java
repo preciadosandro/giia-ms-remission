@@ -1,6 +1,8 @@
 package com.project_giia.remisiones_service.entity;
 
+import lombok.AllArgsConstructor;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.relational.core.mapping.Column;
@@ -11,7 +13,14 @@ import java.math.BigDecimal;
 @Getter
 @Setter
 @Table("Remisiones_Materiales")
+@NoArgsConstructor
 public class RemisionMaterial {
+
+    public RemisionMaterial(Long remisionId, Long materialId, BigDecimal cantidad){
+     this.remisionId=remisionId;
+     this.materialId=materialId;
+     this.cantidad=cantidad;
+    }
     @Id
     private Long id;
 
@@ -24,40 +33,6 @@ public class RemisionMaterial {
     @Column("cantidad")
     private BigDecimal cantidad;
 
-	
- // Getter
-    public Long getId() {
-		return id;
-	}
-    
-	public Long getRemisionId() {
-		return remisionId;
-	}
 
-	public Long getMaterialId() {
-		return materialId;
-	}
-	
-	public BigDecimal getCantidad() {
-		return cantidad;
-	}
-	
-	
-	// Setter
-	public void setId(Long id) {
-	    this.id = id;
-	}
-
-	public void setRemisionId(Long remisionId) {
-	    this.remisionId = remisionId;
-	}
-	
-	public void setMaterialId(Long materialId) {
-	    this.materialId = materialId;
-	}
-
-	public void setCantidad(BigDecimal cantidad) {
-	    this.cantidad = cantidad;
-	}
 	
 }

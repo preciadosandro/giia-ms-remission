@@ -1,15 +1,22 @@
 package com.project_giia.remisiones_service.service;
 
-import com.project_giia.remisiones_service.clients.DataManagementClient;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.project_giia.remisiones_service.dtos.RemisionMaterialRequest;
+import com.project_giia.remisiones_service.dtos.RemisionRequest;
 import com.project_giia.remisiones_service.entity.Remision;
+import com.project_giia.remisiones_service.entity.RemisionMaterial;
 import com.project_giia.remisiones_service.events.RemisionEventPublisher;
+import com.project_giia.remisiones_service.repository.RemisionMaterialRepository;
 import com.project_giia.remisiones_service.repository.RemisionRepository;
+import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ByteArrayResource;
+import org.springframework.core.io.buffer.DataBufferUtils;
 import org.springframework.data.redis.core.ReactiveRedisTemplate;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.codec.multipart.FilePart;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -20,20 +27,32 @@ import com.google.zxing.client.j2se.MatrixToImageWriter;
 import com.google.zxing.common.BitMatrix;
 import com.google.zxing.qrcode.QRCodeWriter;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
-import java.io.File;
+
 import java.io.IOException;
-import java.nio.file.FileSystems;
-import java.nio.file.Path;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import com.google.zxing.*;
+import com.google.zxing.client.j2se.BufferedImageLuminanceSource;
+import com.google.zxing.common.HybridBinarizer;
+
 
 
 @Service
+@RequiredArgsConstructor
 public class RemisionService {
 
     private final RemisionRepository remisionRepository;
+    private final RemisionMaterialRepository remisionMaterialRepository;
     private final RemisionEventPublisher eventPublisher;
-    private final DataManagementClient dataManagementClient;
-    private final ReactiveRedisTemplate<String, Remision> redisTemplate;
+    private final ReactiveRedisTemplate<String, String> redisTemplate;
+    private final ObjectMapper objectMapper;
+    private final RemisionMaterialService remisionMaterialService;
 
     @Value("${datacache.redis.key-prefix.remision}")
     private String keyPrefix;
@@ -41,26 +60,34 @@ public class RemisionService {
     @Value("${datacache.redis.channel.remision}")
     private String channel;
 
-    public RemisionService(RemisionRepository remisionRepository,
-                           RemisionEventPublisher eventPublisher,
-                           DataManagementClient dataManagementClient,
-                           ReactiveRedisTemplate<String, Remision> redisTemplate) {
-        this.remisionRepository = remisionRepository;
-        this.eventPublisher = eventPublisher;
-        this.dataManagementClient = dataManagementClient;
-        this.redisTemplate = redisTemplate;
-    }
+
 
     /**
      * Crear nueva remisión
      */
-    public Mono<Remision> crear(Remision remision) {
+
+    public Mono<Remision> crear(RemisionRequest remisionRq) {
+        Remision remision = new Remision();
+        remision.setProveedorId(remisionRq.getProveedorId());
+        remision.setNumeroRemision(generateRandomId());
+        remision.setObservaciones(remisionRq.getObservaciones());
+        remision.setEstadoId(1L);
+
         return remisionRepository.save(remision)
-                .flatMap(saved ->
-                        eventPublisher.publishRemisionEvent(channel, "REMISION_CREATED")
-                                .thenReturn(saved)
-                )
-                .doOnError(e -> System.err.println("Error creando remisión: " + e.getMessage()));
+                .flatMap(saved-> {
+                    List<RemisionMaterial> remisionMateriales = new ArrayList<>();
+                    for(RemisionMaterialRequest remisionMaterial: remisionRq.getMateriales()){
+                        remisionMateriales.add(new RemisionMaterial(saved.getId(),remisionMaterial.getMaterialId(),remisionMaterial.getCantidad()));
+                    }
+                    return remisionMaterialRepository.saveAll(remisionMateriales)
+                            .then(
+                                    eventPublisher.publishRemisionEvent(channel, "REMISION_CREATED")
+                            )
+                            .thenReturn(saved)
+                            .doOnError(e -> System.err.println("Error creando remisión: " + e.getMessage()));
+
+                });
+
     }
 
     /**
@@ -70,7 +97,14 @@ public class RemisionService {
         return redisTemplate.keys(keyPrefix + "*")
                 .flatMap(key -> redisTemplate.opsForValue()
                         .get(key)
-                        .cast(Remision.class));
+                        .map(json -> {
+                            try {
+                                return objectMapper.readValue(json, Remision.class);
+                            } catch (Exception e) {
+                                throw new RuntimeException("Error deserializando remisión", e);
+                            }
+                        })
+                );
     }
 
     /**
@@ -80,12 +114,19 @@ public class RemisionService {
         String redisKey = keyPrefix + id;
         return redisTemplate.opsForValue()
                 .get(redisKey)
-                .cast(Remision.class);
+                .map(json -> {
+                    try {
+                        return objectMapper.readValue(json, Remision.class);
+                    } catch (Exception e) {
+                        throw new RuntimeException("Error deserializando Remision", e);
+                    }
+                });
     }
 
     /**
      * Actualizar remisión completa
      */
+
     public Mono<Remision> actualizar(Long id, Remision datos) {
         return remisionRepository.findById(id)
                 .flatMap(r -> {
@@ -102,10 +143,11 @@ public class RemisionService {
     /**
      * Actualizar solo el estado de la remisión
      */
-    public Mono<Remision> actualizarEstado(Long id, Long estado) {
+    public Mono<Remision> actualizarEstado(Long id, RemisionRequest remisionRequest) {
         return remisionRepository.findById(id)
                 .flatMap(r -> {
-                    r.setEstadoId(estado);
+                    r.setEstadoId(remisionRequest.getEstadoId());
+                    r.setObservaciones(remisionRequest.getObservaciones());
                     return remisionRepository.save(r).flatMap(saved ->
                                     eventPublisher.publishRemisionEvent(channel, "REMISION_STATE_UPDATED")
                                             .thenReturn(saved))
@@ -113,26 +155,27 @@ public class RemisionService {
                 });
     }
 
-    /**
-     * Cancelar (desactivar) una remisión
-     */
-    public Mono<Remision> cancelar(Long id) {
-        return remisionRepository.findById(id)
-                .flatMap(r -> {
-                    r.setEstadoId((long) -1); // -1 = cancelada
-                    return remisionRepository.save(r).flatMap(saved ->
-                                    eventPublisher.publishRemisionEvent(channel, "REMISION_CANCELLED")
-                                            .thenReturn(saved))
-                            .doOnError(e -> System.err.println("Error cancelando remisión: " + e.getMessage()));
-                });
+    public Mono<Remision> leerRemision(FilePart multipartFile) {
+        return leerQR(multipartFile)
+                .map(Long::parseLong)
+                .flatMap(this::obtener);
     }
+
 
     /**
      * Listar remisiones por proveedor
      */
-    //consulte en cache completo luego filtar por proveedorId
     public Flux<Remision> listarPorProveedor(Long proveedorId) {
-        return remisionRepository.findByProveedorId(proveedorId);
+
+        return redisTemplate.keys(keyPrefix + "*")
+                .map(json -> {
+                    try {
+                        return objectMapper.readValue(json, Remision.class);
+                    } catch (Exception e) {
+                        throw new RuntimeException("Error deserializando Remision", e);
+                    }
+                })
+                .filter(remision -> remision.getProveedorId().equals(proveedorId));
     }
 
     /**
@@ -141,8 +184,17 @@ public class RemisionService {
      */
 
     public Mono<ResponseEntity<ByteArrayResource>> generarQr(Long id) {
-        return remisionRepository.findById(id)
-                .flatMap(r -> {
+        String redisKey = keyPrefix + id;
+        return redisTemplate.opsForValue()
+                .get(redisKey)
+                .map(json -> {
+                    try {
+                        return objectMapper.readValue(json, Remision.class);
+                    } catch (Exception e) {
+                        throw new RuntimeException("Error deserializando Remision", e);
+                    }
+                })
+                .flatMap(r->{
                     String qrContent = id.toString();
                     try {
                         QRCodeWriter qrCodeWriter = new QRCodeWriter();
@@ -169,7 +221,51 @@ public class RemisionService {
     }
 
 
+    private String generateRandomId() {
+        return UUID.randomUUID().toString();
+    }
 
+    /**
+     * Cancelar (desactivar) una remisión
+     */
+
+    private Mono<Remision> cancelar(Long id) {
+        return remisionRepository.findById(id)
+                .flatMap(r -> {
+                    r.setEstadoId(4L); //
+                    return remisionRepository.save(r).flatMap(saved ->
+                                    eventPublisher.publishRemisionEvent(channel, "REMISION_CANCELLED")
+                                            .thenReturn(saved))
+                            .doOnError(e -> System.err.println("Error cancelando remisión: " + e.getMessage()));
+                });
+    }
+
+
+    public Mono<String> leerQR(FilePart filePart) {
+        return DataBufferUtils.join(filePart.content())
+                .map(dataBuffer -> {
+                    try {
+                        byte[] bytes = new byte[dataBuffer.readableByteCount()];
+                        dataBuffer.read(bytes);
+                        DataBufferUtils.release(dataBuffer);
+
+                        BufferedImage bufferedImage = ImageIO.read(new ByteArrayInputStream(bytes));
+
+                        if (bufferedImage == null) {
+                            throw new IllegalArgumentException("El archivo no es una imagen válida.");
+                        }
+
+                        LuminanceSource source = new BufferedImageLuminanceSource(bufferedImage);
+                        BinaryBitmap bitmap = new BinaryBitmap(new HybridBinarizer(source));
+
+                        Result result = new MultiFormatReader().decode(bitmap);
+
+                        return result.getText();
+                    } catch (Exception e) {
+                        throw new RuntimeException("Error leyendo el QR: " + e.getMessage());
+                    }
+                });
+    }
 
 
 

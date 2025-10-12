@@ -1,52 +1,30 @@
 package com.project_giia.remisiones_service.dtos;
 
-import java.time.LocalDateTime;
+import com.project_giia.remisiones_service.dtos.RemisionMaterialRequest;
+import io.swagger.v3.oas.annotations.media.Schema;
+import lombok.Builder;
+import lombok.Data;
 
+import java.time.LocalDateTime;
+import java.util.List;
+
+@Data
+@Schema(description = "DTO para crear una nueva remisión con materiales asociados")
+@Builder
 public class RemisionRequest {
 
-    private String numeroRemision;
+
+    @Schema(description = "ID del proveedor que realiza la remisión", example = "101")
     private Long proveedorId;
-    private LocalDateTime fechaCreacion;
+
+
+    @Schema(description = "Estado inicial de la remisión", example = "1")
     private Long estadoId;
-    private Long usuarioId;
 
-    public String getNumeroRemision() {
-        return numeroRemision;
-    }
+    @Schema(description = "Observaciones", example = "todo correcto")
+    private String observaciones;
 
-    public void setNumeroRemision(String numeroRemision) {
-        this.numeroRemision = numeroRemision;
-    }
+    @Schema(description = "Lista de materiales con cantidades")
+    private List<RemisionMaterialRequest> materiales;
 
-    public Long getProveedorId() {
-        return proveedorId;
-    }
-
-    public void setProveedorId(Long proveedorId) {
-        this.proveedorId = proveedorId;
-    }
-
-    public LocalDateTime getFechaCreacion() {
-        return fechaCreacion;
-    }
-
-    public void setFechaCreacion(LocalDateTime fechaCreacion) {
-        this.fechaCreacion = fechaCreacion;
-    }
-
-    public Long getEstadoId() {
-        return estadoId;
-    }
-
-    public void setEstadoId(Long estadoId) {
-        this.estadoId = estadoId;
-    }
-
-    public Long getUsuarioId() {
-        return usuarioId;
-    }
-
-    public void setUsuarioId(Long usuarioId) {
-        this.usuarioId = usuarioId;
-    }
 }

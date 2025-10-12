@@ -5,5 +5,4 @@ import org.springframework.data.repository.reactive.ReactiveCrudRepository;
 import reactor.core.publisher.Flux;
 
 public interface RemisionRepository extends ReactiveCrudRepository<Remision, Long> {
-    Flux<Remision> findByProveedorId(Long proveedorId);
 }

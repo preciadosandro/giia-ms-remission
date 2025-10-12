@@ -1,18 +1,31 @@
+
 spring:
+  application:
+    name: remisiones-service
+  r2dbc:
+    url: r2dbc:mssql://giia.database.windows.net:1433/giia_db?encrypt=true;trustServerCertificate=false;hostNameInCertificate=*.database.windows.net;loginTimeout=30
+    username: adminsql
+    password: giia2025*
+  jpa:
+    hibernate:
+      ddl-auto: none
+    show-sql: true
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.SQLServerDialect
   data:
     redis:
-      host: 127.0.0.1
-      port: 6379
-      database: 0
-  r2dbc:
-    url: r2dbc:mssql://localhost:1433/GestionInventarioDB
-    username: giia_user
-    password: giia2025
-  application:
-    name: proveedores-service
+      host: giia-redis.redis.cache.windows.net
+      port: 6380
+      password: xbum3k1j93TXRMdmScdKTc6jXSkr0MpcGAzCaCe5rKQ=
 
 server:
-  port: 8082
+  port: 8080
 
 datacache:
-  url: http://localhost:8080
+  redis:
+    key-prefix:
+      remision: "remision:"
+      remision-material: "rem-mat:"
+    channel:
+      remision: "remision-updates"

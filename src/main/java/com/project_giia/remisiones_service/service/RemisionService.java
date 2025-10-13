@@ -176,14 +176,17 @@ public class RemisionService {
      */
     public Flux<Remision> listarPorProveedor(Long proveedorId) {
 
-        return redisTemplate.keys(keyPrefix + "*")
-                .map(json -> {
-                    try {
-                        return objectMapper.readValue(json, Remision.class);
-                    } catch (Exception e) {
-                        throw new RuntimeException("Error deserializando Remision", e);
-                    }
-                })
+    return redisTemplate.keys(keyPrefix + "*")
+                .flatMap(key -> redisTemplate.opsForValue()
+                        .get(key)
+                        .map(json -> {
+                            try {
+                                return objectMapper.readValue(json, Remision.class);
+                            } catch (Exception e) {
+                                throw new RuntimeException("Error deserializando remisión", e);
+                            }
+                        })
+                )
                 .filter(remision -> remision.getProveedorId().equals(proveedorId));
     }
 

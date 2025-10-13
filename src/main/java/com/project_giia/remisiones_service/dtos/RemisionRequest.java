@@ -17,6 +17,11 @@ public class RemisionRequest {
     @Schema(description = "ID del proveedor que realiza la remisión", example = "101")
     private Long proveedorId;
 
+    @Schema(description = "ID del usuario que realiza la remisión", example = "2")
+    private Long usuarioId;
+
+    @Schema(description = "1 para salida, 0 para entrada", example = "0")
+    private String tipo;
 
     @Schema(description = "Estado inicial de la remisión", example = "1")
     private Long estadoId;

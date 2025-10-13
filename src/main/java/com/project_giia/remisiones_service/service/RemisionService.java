@@ -68,10 +68,19 @@ public class RemisionService {
 
     public Mono<Remision> crear(RemisionRequest remisionRq) {
         Remision remision = new Remision();
-        remision.setProveedorId(remisionRq.getProveedorId());
+        if(remisionRq.getProveedorId()!=null){
+            remision.setProveedorId(remisionRq.getProveedorId());
+        }
+        remision.setIdUsuario(remisionRq.getUsuarioId());
         remision.setNumeroRemision(generateRandomId());
         remision.setObservaciones(remisionRq.getObservaciones());
-        remision.setEstadoId(1L);
+        remision.setTipo(remisionRq.getTipo());
+        if(remisionRq.getTipo().equals("0")){
+            remision.setEstadoId(1L);
+        }else{
+            remision.setEstadoId(3L);
+        }
+
 
         return remisionRepository.save(remision)
                 .flatMap(saved-> {
@@ -131,7 +140,7 @@ public class RemisionService {
         return remisionRepository.findById(id)
                 .flatMap(r -> {
                     r.setNumeroRemision(datos.getNumeroRemision());
-                    r.setProveedorId(datos.getProveedorId());
+                    r.setIdUsuario(datos.getIdUsuario());
                     r.setEstadoId(datos.getEstadoId());
                     return remisionRepository.save(r).flatMap(saved ->
                                     eventPublisher.publishRemisionEvent(channel, "REMISION_UPDATED")

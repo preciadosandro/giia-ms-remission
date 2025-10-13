@@ -24,7 +24,7 @@ public class MaterialRemisionController {
     @PostMapping
     public Mono<RemisionMaterial> agregarMaterial(@PathVariable Long remisionId,
                                                   @RequestBody RemisionMaterial material) {
-        material.setId(remisionId);
+        material.setRemisionId(remisionId);
         return materialService.agregarMaterial(material);
     }
 }

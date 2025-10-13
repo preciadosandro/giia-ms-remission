@@ -106,11 +106,8 @@ public class RemisionMaterialService {
      */
 
     public Mono<RemisionMaterial> agregarMaterial(RemisionMaterial material) {
-        return remisionRepository.findById(material.getId()) // Validar que la remisión exista
-            .switchIfEmpty(Mono.error(new RuntimeException("Remisión no encontrada con ID: " + material.getId())))
-            .flatMap(remision -> {
                 RemisionMaterial nuevo = new RemisionMaterial();
-                nuevo.setRemisionId(material.getId()); // Asignar como remision_id
+                nuevo.setRemisionId(material.getRemisionId());
                 nuevo.setMaterialId(material.getMaterialId());
                 nuevo.setCantidad(material.getCantidad());
 
@@ -118,7 +115,7 @@ public class RemisionMaterialService {
                     .flatMap(saved -> eventPublisher.publishRemisionEvent(channel, "MATERIAL_ADDED")
                         .thenReturn(saved))
                     .doOnError(e -> System.err.println("Error agregando material: " + e.getMessage()));
-            });
+
     }
 
     /**
